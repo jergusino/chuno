@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="theme-color" content="#0d3b2c">
+<meta name="description" content="Chuno: chess + UNO. Draw a card, make that many moves.">
 <title>Chuno</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Rubik:wght@400;500;700;800&display=swap">
@@ -17,17 +18,21 @@
   <section id="menu" class="screen">
     <div class="menu-card">
       <h1 class="logo"><span class="l-r">C</span><span class="l-y">H</span><span class="l-g">U</span><span class="l-b">N</span><span class="l-r">O</span></h1>
-      <p class="tag">Chess, but the cards decide which piece moves.</p>
+      <p class="tag">Chess + UNO. Draw a card, make that many moves.</p>
       <div class="menu-fan" aria-hidden="true"></div>
       <div class="menu-btns">
         <button id="btn-continue" class="btn ghost" hidden>Continue game</button>
         <button id="btn-bot" class="btn big">Play vs bot</button>
-        <button id="btn-local" class="btn big alt">Pass &amp; play</button>
-        <div class="side-pick" role="group" aria-label="Your side vs bot">
-          <span>Bot game, you play</span>
-          <button class="chip on" data-side="w">White</button>
-          <button class="chip" data-side="b">Black</button>
-          <button class="chip" data-side="r">Random</button>
+        <button id="btn-local" class="btn big alt">2 players, 1 device</button>
+        <div class="opts">
+          <div class="opt-row" role="group" aria-label="Your side vs bot">
+            <span>Vs bot, you start as</span>
+            <button class="chip on" data-side="w">White</button>
+            <button class="chip" data-side="b">Black</button>
+            <button class="chip" data-side="r">Random</button>
+          </div>
+          <label class="opt-row check"><input type="checkbox" id="opt-all"> Must use every move</label>
+          <label class="opt-row check"><input type="checkbox" id="opt-flip" checked> 2 players: turn the board each turn</label>
         </div>
         <button id="btn-rules" class="btn ghost">How to play</button>
       </div>
@@ -43,36 +48,44 @@
     </header>
 
     <div class="layout">
-      <div class="board-wrap">
+      <div class="board-wrap" id="board-wrap">
         <div id="board" class="board" aria-label="Chess board"></div>
       </div>
 
       <aside class="panel">
-        <div class="player opp">
-          <div class="who"><span class="dot" id="opp-dot"></span><b id="opp-name">Bot</b><span class="count" id="opp-count"></span></div>
-          <div class="backs" id="opp-hand"></div>
+        <div class="player opp" id="opp">
+          <span class="dot" id="opp-dot"></span><b id="opp-name">Bot</b>
+          <span class="lost" id="opp-lost"></span>
         </div>
 
         <div class="table">
-          <button id="pile" class="pile" aria-label="Draw a card"><span class="card back"><span class="back-logo">CHUNO</span></span><span class="pile-n" id="pile-n"></span></button>
+          <button id="pile" class="pile" aria-label="Draw a card">
+            <span class="card back"><span class="back-logo">CHUNO</span></span>
+            <span class="pile-n" id="pile-n"></span>
+          </button>
           <div id="discard" class="discard"></div>
-          <div class="now">
-            <span class="now-label">Colour</span>
-            <span id="cur-color" class="swatch"></span>
+          <div class="moves" id="moves">
+            <span class="moves-n" id="moves-n">–</span>
+            <span class="moves-l" id="moves-l">moves</span>
+            <span class="pips" id="pips"></span>
           </div>
         </div>
 
         <p id="status" class="status" aria-live="polite"></p>
 
-        <div class="player me">
-          <div class="who"><span class="dot" id="me-dot"></span><b id="me-name">You</b><span class="count" id="me-count"></span></div>
-          <div class="hand" id="hand"></div>
-          <div class="actions">
-            <button id="btn-draw" class="btn">Draw</button>
-            <button id="btn-pass" class="btn alt" hidden>Pass</button>
-            <button id="btn-uno" class="btn uno">UNO!</button>
-            <button id="btn-cancel" class="btn ghost" hidden>Cancel</button>
-          </div>
+        <div id="revive" class="revive" hidden>
+          <span>Bring back:</span>
+          <div id="revive-list" class="revive-list"></div>
+        </div>
+
+        <div class="actions">
+          <button id="btn-draw" class="btn big">Draw card</button>
+          <button id="btn-end" class="btn alt" hidden>End turn</button>
+        </div>
+
+        <div class="player me" id="me">
+          <span class="dot" id="me-dot"></span><b id="me-name">You</b>
+          <span class="lost" id="me-lost"></span>
         </div>
 
         <ol id="log" class="log"></ol>
@@ -81,28 +94,6 @@
   </section>
 
   <!-- Overlays -->
-  <div id="cover" class="overlay" hidden>
-    <div class="sheet center">
-      <p class="sheet-k">Pass the device</p>
-      <h2 id="cover-title">White's turn</h2>
-      <p>Other player, look away.</p>
-      <button id="btn-reveal" class="btn big">Show my cards</button>
-    </div>
-  </div>
-
-  <div id="picker" class="overlay" hidden>
-    <div class="sheet center">
-      <h2>Pick a colour</h2>
-      <div class="colors">
-        <button class="cbtn" data-c="red" aria-label="Red"></button>
-        <button class="cbtn" data-c="yellow" aria-label="Yellow"></button>
-        <button class="cbtn" data-c="green" aria-label="Green"></button>
-        <button class="cbtn" data-c="blue" aria-label="Blue"></button>
-      </div>
-      <button id="btn-pick-cancel" class="btn ghost">Cancel</button>
-    </div>
-  </div>
-
   <div id="over" class="overlay" hidden>
     <div class="sheet center">
       <p class="sheet-k" id="over-k">Game over</p>
@@ -119,27 +110,20 @@
   <div id="rules" class="overlay" hidden>
     <div class="sheet rules">
       <h2>How to play Chuno</h2>
-      <ol>
-        <li><b>Setup.</b> Normal chessboard. Shuffle a 108-card UNO deck, deal 7 to each player, flip a number card to start the pile. White goes first.</li>
-        <li><b>Your turn.</b> Play a card that matches the pile by colour, number or symbol. Then move the piece the card names.</li>
-      </ol>
+      <p>Normal chessboard and a shuffled UNO deck without wild cards (100 cards). White starts. On your turn, draw the top card.</p>
       <div class="map">
-        <div><span class="mn">0</span>King</div>
-        <div><span class="mn">1 2 3</span>Pawn</div>
-        <div><span class="mn">4 5</span>Knight</div>
-        <div><span class="mn">6 7</span>Bishop</div>
-        <div><span class="mn">8</span>Rook</div>
-        <div><span class="mn">9</span>Queen</div>
-        <div><span class="mn">⇄</span>Reverse: any piece</div>
-        <div><span class="mn">W</span>Wild: pick colour, any piece</div>
+        <div><span class="mn">1–9</span>Make that many moves. Any pieces, the same piece more than once is fine.</div>
+        <div><span class="mn">0</span>No moves. Your turn is over.</div>
+        <div><span class="mn">⊘</span>Skip: your opponent loses their turn. Draw again.</div>
+        <div><span class="mn">⇄</span>Reverse: the board turns around. You swap armies with your opponent.</div>
+        <div><span class="mn">+2</span>Bring back up to 2 of your lost pieces onto empty squares in your first two rows.</div>
       </div>
-      <ol start="3">
-        <li><b>Action cards.</b> Skip: no move, you go again. Draw Two: opponent draws 2, you go again. Wild Draw Four: pick a colour, opponent draws 4, you go again.</li>
-        <li><b>A card only counts if its piece can move.</b> No legal knight move? Your 4s and 5s are dead for now.</li>
-        <li><b>Can't or won't play?</b> Draw one card. If it fits you may play it, otherwise your turn ends.</li>
-        <li><b>No check.</b> Win by capturing the enemy king, or by playing your last card.</li>
-        <li><b>Say UNO</b> before playing your second-to-last card, or draw 2.</li>
-        <li>Castling and en passant work as in chess. Pawns that reach the end become queens.</li>
+      <ol>
+        <li>Normal chess moves. You may never leave your own king in check.</li>
+        <li>Giving check ends your turn right away.</li>
+        <li>Checkmate wins. If your opponent stays in check (they drew a 0), you take the king and win.</li>
+        <li>You can end your turn early, unless “Must use every move” is on.</li>
+        <li>Castling and en passant work as normal. Pawns that reach the end become queens.</li>
       </ol>
       <button id="btn-rules-close" class="btn big">Got it</button>
     </div>
