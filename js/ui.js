@@ -1,13 +1,13 @@
 // Chuno web UI. Talks to the engine; all rules live in engine.js.
 import * as E from './engine.js';
 import { chooseAction, runAction } from './bot.js';
+import { installSprites } from './sprites.js';
+
+installSprites();
 
 const $ = (id) => document.getElementById(id);
 const VS = '︎'; // text style, not emoji
-const GLYPH = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
 const SYM = { skip: '⊘', reverse: '⇄', draw2: '+2' };
-// Each colour wears a chess piece as its mark. Looks only, no rule.
-const SUIT = { red: '♜', yellow: '♝', green: '♞', blue: '♛' };
 const SAVE_KEY = 'chuno-save-v2';
 const OPT_KEY = 'chuno-opts-v2';
 const VALUE = { q: 9, r: 5, b: 3, n: 3, p: 1 };
@@ -27,7 +27,7 @@ const st = () => G.st;
 const isBotTurn = () => G.mode === 'bot' && E.currentPlayer(st()) !== G.human;
 const myTurn = () => !st().winner && !ui.busy && !isBotTurn();
 const pname = (pid) => (G.mode === 'bot' ? (pid === G.human ? 'You' : 'Bot') : pid === 'p1' ? 'Player 1' : 'Player 2');
-const army = (c) => (c === 'w' ? 'White' : 'Black');
+const army = (c) => (c === 'w' ? 'Ivory' : 'Ebony'); // white and black sets
 // Army shown at the bottom of the board.
 function viewColor() {
   if (G.mode === 'bot') return E.colorOf(st(), G.human);
@@ -53,10 +53,9 @@ function flash(text) {
 
 // ---------- card markup ----------
 function cardHTML(c, cls = '', attrs = '') {
-  const corner = c.kind === 'num' ? c.n : SYM[c.kind] + VS;
-  const suit = (SUIT[c.color] || '') + VS;
-  const center = c.kind === 'num' ? `<span class="g">${c.n}</span>` : `<span class="g sym">${SYM[c.kind]}${VS}</span>`;
-  return `<span class="card ${cls}" data-color="${c.color}" ${attrs}><span class="wm">${suit}</span>${center}<span class="k tl">${corner}</span><span class="k br">${suit}</span></span>`;
+  const mark = c.kind === 'num' ? c.n : SYM[c.kind] + VS;
+  const center = `<span class="g${c.kind === 'num' ? '' : ' sym'}">${mark}</span>`;
+  return `<span class="card ${cls}" data-color="${c.color}" ${attrs}><span class="shield">${center}</span><span class="k tl">${mark}</span><span class="k br">${mark}</span></span>`;
 }
 
 // ---------- render ----------
@@ -91,7 +90,7 @@ function renderBoard() {
     if (tgts.has(sq)) cls.push('tgt', p || tgts.get(sq).ep ? 'cap' : '');
     if (revSq.has(sq)) cls.push('tgt');
     if (p && p.t === 'k' && E.inCheck(s, p.c)) cls.push('check');
-    const piece = p ? `<span class="pc ${p.c}">${GLYPH[p.t]}${VS}</span>` : '';
+    const piece = p ? `<span class="pc s-${p.c}${p.t}"></span>` : '';
     const coords = (r === bottomRow ? `<span class="coord f">${'abcdefgh'[f]}</span>` : '') + (f === leftFile ? `<span class="coord r">${8 - r}</span>` : '');
     const label = E.sqName(sq) + (p ? ' ' + army(p.c).toLowerCase() + ' ' + E.PIECE_NAME[p.t] : '');
     return `<button class="${cls.join(' ')}" data-sq="${sq}" aria-label="${label}">${coords}${piece}</button>`;
@@ -99,7 +98,7 @@ function renderBoard() {
 }
 
 function lostHTML(color) {
-  return [...st().lost[color]].sort((a, b) => VALUE[b] - VALUE[a]).map((t) => `<span class="${color}">${GLYPH[t]}${VS}</span>`).join('');
+  return [...st().lost[color]].sort((a, b) => VALUE[b] - VALUE[a]).map((t) => `<i class="spr s-${color}${t}" title="${E.PIECE_NAME[t]}"></i>`).join('');
 }
 
 function renderPanel() {
@@ -140,7 +139,7 @@ function renderPanel() {
     if (!types.includes(ui.revT)) ui.revT = types[0] || null;
     $('revive-list').innerHTML = types.map((t) => {
       const n = s.lost[s.turn].filter((x) => x === t).length;
-      return `<button class="rv ${ui.revT === t ? 'on' : ''}" data-t="${t}" aria-label="${E.PIECE_NAME[t]}"><span class="${s.turn}">${GLYPH[t]}${VS}</span>${n > 1 ? `<small>×${n}</small>` : ''}</button>`;
+      return `<button class="rv ${ui.revT === t ? 'on' : ''}" data-t="${t}" aria-label="${E.PIECE_NAME[t]}"><i class="spr s-${s.turn}${t}"></i>${n > 1 ? `<small>×${n}</small>` : ''}</button>`;
     }).join('');
   }
 
@@ -163,7 +162,7 @@ function renderStatus() {
     const flipped = s.log.length && /Reverse/.test(s.log[s.log.length - 1].text) ? 'Board turned! ' : '';
     el.innerHTML = `${flipped}${esc(you)}${G.mode === 'local' ? ` (${army(s.turn)})` : ''}: tap the deck to draw.${check}`;
   } else if (s.phase === 'move') {
-    el.innerHTML = ui.from === null ? `Pick a ${army(s.turn).toLowerCase()} piece to move.${check}` : 'Pick a square. Tap the piece again to drop it.';
+    el.innerHTML = ui.from === null ? `Pick ${s.turn === 'w' ? 'an ivory' : 'an ebony'} piece to move.${check}` : 'Pick a square. Tap the piece again to drop it.';
   } else if (s.phase === 'revive') {
     el.innerHTML = 'Pick a lost piece, then an empty square in your first two rows.';
   }

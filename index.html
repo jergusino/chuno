@@ -4,61 +4,56 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="theme-color" content="#2b1a24">
+<meta name="theme-color" content="#2a190e">
 <meta name="description" content="Chuno: chess + UNO. Draw a card, make that many moves.">
 <title>Chuno</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Familjen+Grotesk:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jacquarda+Bastarda+9&family=Pixelify+Sans:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <div id="app">
 
-  <!-- Menu: a game-box lid, then two mode tiles -->
+  <!-- Menu: the same table, before the game is set up -->
   <section id="menu" class="screen">
-    <header class="lid">
-      <div class="lid-in">
-        <h1 class="logo" aria-label="Chuno"><span class="l-r">C</span><span class="l-y">h</span><span class="l-g">u</span><span class="l-b">n</span><span class="l-r">o</span></h1>
-        <p class="tag">Chess with a deck of cards. Draw one, make that many moves.</p>
+    <div class="menu-wrap">
+      <div class="banner">
+        <h1 class="title">Chuno</h1>
+        <p class="tag">Chess, but a deck of cards decides how many moves you make.</p>
       </div>
-      <div class="menu-fan" aria-hidden="true"></div>
-    </header>
-
-    <div class="menu-body">
-      <button id="btn-continue" class="resume" hidden>Continue your last game</button>
-      <div class="modes">
-        <button id="btn-bot" class="mode m-bot">
-          <span class="mode-g" aria-hidden="true">&#9822;&#xFE0E;</span>
-          <span class="mode-t">Play the bot</span>
-          <span class="mode-s">One player against the computer</span>
-        </button>
-        <button id="btn-local" class="mode m-local">
-          <span class="mode-g" aria-hidden="true">&#9820;&#xFE0E;</span>
-          <span class="mode-t">Pass and play</span>
-          <span class="mode-s">Two players on one device</span>
-        </button>
+      <div class="still" aria-hidden="true">
+        <i class="spr big s-wk"></i><i class="spr big s-bn"></i><i class="spr big s-wr"></i>
+        <div class="menu-fan"></div>
       </div>
-      <div class="opts">
-        <div class="opt-row" role="group" aria-label="Your side vs bot">
-          <span class="opt-l">Against the bot you play</span>
-          <span class="seg">
-            <button class="chip on" data-side="w">White</button>
-            <button class="chip" data-side="b">Black</button>
-            <button class="chip" data-side="r">Random</button>
-          </span>
+      <div class="menu-body">
+        <button id="btn-continue" class="btn wide" hidden>Continue your game</button>
+        <div class="modes">
+          <button id="btn-bot" class="btn big">Play the bot</button>
+          <button id="btn-local" class="btn big">Two players, one screen</button>
         </div>
-        <label class="opt-row check"><input type="checkbox" id="opt-all"> Must use every move</label>
-        <label class="opt-row check"><input type="checkbox" id="opt-flip" checked> Pass and play: turn the board each turn</label>
+        <div class="opts parch">
+          <div class="opt-row" role="group" aria-label="Your side vs bot">
+            <span>Against the bot you take</span>
+            <span class="seg">
+              <button class="chip on" data-side="w">Ivory</button>
+              <button class="chip" data-side="b">Ebony</button>
+              <button class="chip" data-side="r">Either</button>
+            </span>
+          </div>
+          <label class="opt-row check"><input type="checkbox" id="opt-all"> Must use every move</label>
+          <label class="opt-row check"><input type="checkbox" id="opt-flip" checked> Two players: turn the board each turn</label>
+        </div>
+        <button id="btn-rules" class="textlink">How to play</button>
       </div>
-      <button id="btn-rules" class="textlink">How to play</button>
     </div>
+    <span class="candle" aria-hidden="true"><i class="flame"></i></span>
   </section>
 
-  <!-- Game: seats around the board, deck in the dock -->
+  <!-- Game: the board on the table, deck beside it -->
   <section id="game" class="screen" hidden>
     <header class="topbar">
       <button id="btn-menu" class="icon-btn" aria-label="Menu">&#9776;</button>
-      <span class="logo small" aria-hidden="true"><span class="l-r">C</span><span class="l-y">h</span><span class="l-g">u</span><span class="l-b">n</span><span class="l-r">o</span></span>
+      <span class="title small" aria-hidden="true">Chuno</span>
       <button id="btn-help" class="icon-btn" aria-label="Rules">?</button>
     </header>
 
@@ -68,8 +63,10 @@
           <span class="dot" id="opp-dot"></span><b id="opp-name">Bot</b>
           <span class="lost" id="opp-lost"></span>
         </div>
-        <div class="board-wrap" id="board-wrap">
-          <div id="board" class="board" aria-label="Chess board"></div>
+        <div class="scene">
+          <div class="board-wrap" id="board-wrap">
+            <div id="board" class="board" aria-label="Chess board"></div>
+          </div>
         </div>
         <div class="player me" id="me">
           <span class="dot" id="me-dot"></span><b id="me-name">You</b>
@@ -92,7 +89,7 @@
           </div>
         </div>
 
-        <p id="status" class="status" aria-live="polite"></p>
+        <p id="status" class="status parch" aria-live="polite"></p>
 
         <div id="revive" class="revive" hidden>
           <span>Bring back</span>
@@ -103,16 +100,17 @@
           <button id="btn-end" class="btn" hidden>End turn</button>
         </div>
 
-        <ol id="log" class="log"></ol>
+        <ol id="log" class="log parch"></ol>
       </aside>
     </div>
+    <span class="candle" aria-hidden="true"><i class="flame"></i></span>
   </section>
 
   <!-- Overlays -->
   <div id="over" class="overlay" hidden>
-    <div class="sheet center">
+    <div class="sheet center parch">
       <p class="sheet-k" id="over-k">Game over</p>
-      <h2 id="over-title">White wins</h2>
+      <h2 id="over-title">Ivory wins</h2>
       <p id="over-text"></p>
       <div class="row">
         <button id="btn-again" class="btn big">Play again</button>
@@ -123,9 +121,9 @@
   </div>
 
   <div id="rules" class="overlay" hidden>
-    <div class="sheet rules">
+    <div class="sheet rules parch">
       <h2>How to play Chuno</h2>
-      <p>Normal chessboard and a shuffled 100-card deck: numbers 0–9, Skip, Reverse and +2 in four colours. The colour and the chess mark on a card are just looks. White starts. On your turn, draw the top card.</p>
+      <p>Normal chessboard and a shuffled 100-card deck: numbers 0–9, Skip, Reverse and +2, in four heraldic colours. The colour is just looks. Ivory (white) starts. On your turn, draw the top card.</p>
       <div class="map">
         <div><span class="mn">1–9</span>Make that many moves. Any pieces, the same piece more than once is fine.</div>
         <div><span class="mn">0</span>No moves. Your turn is over.</div>
