@@ -6,6 +6,8 @@ const $ = (id) => document.getElementById(id);
 const VS = '︎'; // text style, not emoji
 const GLYPH = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
 const SYM = { skip: '⊘', reverse: '⇄', draw2: '+2' };
+// Each colour wears a chess piece as its mark. Looks only, no rule.
+const SUIT = { red: '♜', yellow: '♝', green: '♞', blue: '♛' };
 const SAVE_KEY = 'chuno-save-v2';
 const OPT_KEY = 'chuno-opts-v2';
 const VALUE = { q: 9, r: 5, b: 3, n: 3, p: 1 };
@@ -51,9 +53,10 @@ function flash(text) {
 
 // ---------- card markup ----------
 function cardHTML(c, cls = '', attrs = '') {
-  const corner = c.kind === 'num' ? c.n : SYM[c.kind];
-  const center = c.kind === 'num' ? `<span class="g">${c.n}</span>` : `<span class="g sym">${SYM[c.kind]}</span>`;
-  return `<span class="card ${cls}" data-color="${c.color}" ${attrs}><span class="oval"></span>${center}<span class="k tl">${corner}</span><span class="k br">${corner}</span></span>`;
+  const corner = c.kind === 'num' ? c.n : SYM[c.kind] + VS;
+  const suit = (SUIT[c.color] || '') + VS;
+  const center = c.kind === 'num' ? `<span class="g">${c.n}</span>` : `<span class="g sym">${SYM[c.kind]}${VS}</span>`;
+  return `<span class="card ${cls}" data-color="${c.color}" ${attrs}><span class="wm">${suit}</span>${center}<span class="k tl">${corner}</span><span class="k br">${suit}</span></span>`;
 }
 
 // ---------- render ----------
@@ -125,8 +128,7 @@ function renderPanel() {
 
   const live = myTurn();
   $('pile').disabled = !(live && s.phase === 'draw');
-  $('btn-draw').hidden = !(s.phase === 'draw' || s.phase === 'over');
-  $('btn-draw').disabled = !(live && s.phase === 'draw');
+  $('pile').classList.toggle('live', live && s.phase === 'draw');
   $('btn-end').hidden = !(live && (s.phase === 'move' || s.phase === 'revive'));
   $('btn-end').disabled = !E.canEndTurn(s);
   $('btn-end').textContent = s.phase === 'revive' ? 'Done' : 'End turn';
@@ -280,7 +282,7 @@ function showMenu() {
   $('opt-all').checked = opts.allMoves;
   $('opt-flip').checked = opts.flip;
   const fan = [{ color: 'red', kind: 'num', n: 3 }, { color: 'yellow', kind: 'reverse' }, { color: 'green', kind: 'num', n: 7 }, { color: 'blue', kind: 'draw2' }, { color: 'red', kind: 'skip' }];
-  document.querySelector('.menu-fan').innerHTML = fan.map((c, i) => cardHTML(c, '', `style="transform:translateX(-50%) rotate(${(i - 2) * 14}deg)"`)).join('');
+  document.querySelector('.menu-fan').innerHTML = fan.map((c, i) => cardHTML(c, '', `style="--i:${i - 2}"`)).join('');
 }
 
 // ---------- events ----------
@@ -307,7 +309,6 @@ $('revive-list').addEventListener('click', (e) => {
   const el = e.target.closest('.rv');
   if (el) { ui.revT = el.dataset.t; render(); }
 });
-$('btn-draw').onclick = onDraw;
 $('pile').onclick = onDraw;
 $('btn-end').onclick = onEnd;
 
