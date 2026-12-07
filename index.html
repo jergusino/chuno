@@ -32,6 +32,7 @@
             <button class="chip" data-side="r">Random</button>
           </div>
           <label class="opt-row check"><input type="checkbox" id="opt-all"> Must use every move</label>
+          <label class="opt-row check"><input type="checkbox" id="opt-wild"> Wild: a piece may move more than once per turn</label>
           <label class="opt-row check"><input type="checkbox" id="opt-flip" checked> 2 players: turn the board each turn</label>
         </div>
         <button id="btn-rules" class="btn ghost">How to play</button>
@@ -112,17 +113,19 @@
       <h2>How to play Chuno</h2>
       <p>Normal chessboard and a shuffled UNO deck without wild cards (100 cards). White starts. On your turn, draw the top card.</p>
       <div class="map">
-        <div><span class="mn">1–9</span>Make that many moves. Any pieces, the same piece more than once is fine.</div>
+        <div><span class="mn">1–9</span>Make that many moves, each with a different piece.</div>
         <div><span class="mn">0</span>No moves. Your turn is over.</div>
         <div><span class="mn">⊘</span>Skip: your opponent loses their turn. Draw again.</div>
         <div><span class="mn">⇄</span>Reverse: the board turns around. You swap armies with your opponent.</div>
-        <div><span class="mn">+2</span>Bring back up to 2 of your lost pieces onto empty squares in your first two rows.</div>
+        <div><span class="mn">+2</span>Bring back up to 2 of your lost pieces onto empty squares in your first two rows. Nothing lost? Make 2 moves instead.</div>
       </div>
       <ol>
         <li>Normal chess moves. You may never leave your own king in check.</li>
         <li>Giving check ends your turn right away.</li>
-        <li>Checkmate wins. If your opponent stays in check (they drew a 0), you take the king and win.</li>
-        <li>You can end your turn early, unless “Must use every move” is on.</li>
+        <li>Checkmate wins.</li>
+        <li>In check and drew a 0 or +2? You still get 1 move to get out.</li>
+        <li>Each piece moves once per turn, unless “Wild” is on.</li>
+        <li>You can end your turn early (not while in check), unless “Must use every move” is on.</li>
         <li>Castling and en passant work as normal. Pawns that reach the end become queens.</li>
       </ol>
       <button id="btn-rules-close" class="btn big">Got it</button>

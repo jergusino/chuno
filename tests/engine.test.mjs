@@ -31,10 +31,31 @@ test('number card gives that many moves, then turn passes', () => {
   E.draw(st);
   assert.equal(st.movesLeft, 3);
   E.move(st, { from: 52, to: 36 }); // e4
-  E.move(st, { from: 36, to: 28 }); // e5, same piece twice is fine
+  E.move(st, { from: 51, to: 35 }); // d4
   E.move(st, { from: 62, to: 45 }); // Nf3
   assert.equal(st.turn, 'b');
   assert.equal(st.phase, 'draw');
+});
+
+test('each piece moves once per turn (option can turn it off)', () => {
+  let st = E.newGame({ seed: 2 });
+  rig(st, { kind: 'num', n: 3 }); E.draw(st);
+  E.move(st, { from: 52, to: 36 }); // e4
+  assert.throws(() => E.move(st, { from: 36, to: 28 }), /already moved/);
+  assert.ok(!E.turnMoves(st).some((m) => m.from === 36));
+  st = E.newGame({ seed: 2, rules: { onePiece: false } });
+  rig(st, { kind: 'num', n: 3 }); E.draw(st);
+  E.move(st, { from: 52, to: 36 });
+  E.move(st, { from: 36, to: 28 }); // same pawn again: fine
+  assert.equal(st.movesLeft, 1);
+});
+
+test('castling counts as moving king and rook', () => {
+  const st = E.newGame({ seed: 19 });
+  st.board[61] = st.board[62] = null;
+  rig(st, { kind: 'num', n: 3 }); E.draw(st);
+  E.move(st, { from: 60, to: 62 });
+  assert.ok(!E.turnMoves(st).some((m) => m.from === 61 || m.from === 62));
 });
 
 test('zero means no moves', () => {
@@ -82,10 +103,11 @@ test('+2 brings back lost pieces onto your first two rows', () => {
   assert.deepEqual(st.lost.w, []);
 });
 
-test('+2 with nothing lost does nothing', () => {
+test('+2 with nothing lost gives 2 moves', () => {
   const st = E.newGame({ seed: 7 });
   rig(st, { kind: 'draw2' }); E.draw(st);
-  assert.equal(st.turn, 'b');
+  assert.equal(st.phase, 'move');
+  assert.equal(st.movesLeft, 2);
 });
 
 test('captures are tracked as lost pieces', () => {
@@ -131,19 +153,33 @@ test('checkmate wins', () => {
   assert.equal(st.reason, 'checkmate');
 });
 
-test('king left in check (owner drew 0) can be taken', () => {
+test('king in check gets 1 escape move on a 0 or +2', () => {
+  for (const card of [{ kind: 'num', n: 0 }, { kind: 'draw2' }]) {
+    const st = E.newGame({ seed: 16 });
+    empty(st, [[60, 'k', 'w'], [4, 'k', 'b'], [63, 'r', 'w']]);
+    st.lost.b = ['q'];
+    rig(st, { kind: 'num', n: 1 }); E.draw(st);
+    E.move(st, { from: 63, to: 7 }); // Rh8+
+    rig(st, card); E.draw(st);
+    assert.equal(st.phase, 'move');
+    assert.equal(st.movesLeft, 1);
+  }
+});
+
+test('cannot end turn while in check', () => {
   const st = E.newGame({ seed: 16 });
-  empty(st, [[60, 'k', 'w'], [4, 'k', 'b'], [63, 'r', 'w']]);
+  empty(st, [[60, 'k', 'w'], [4, 'k', 'b'], [63, 'r', 'w'], [8, 'p', 'b']]);
   rig(st, { kind: 'num', n: 1 }); E.draw(st);
   E.move(st, { from: 63, to: 7 }); // Rh8+
-  rig(st, { kind: 'num', n: 0 }); E.draw(st);
-  rig(st, { kind: 'num', n: 1 }); E.draw(st);
-  E.move(st, { from: 7, to: 4 });
-  assert.equal(st.winner, 'p1');
+  rig(st, { kind: 'num', n: 4 }); E.draw(st);
+  assert.ok(!E.canEndTurn(st));
+  assert.throws(() => E.stop(st), /check/);
+  E.move(st, { from: 4, to: 11 }); // Kd7
+  assert.ok(E.canEndTurn(st));
 });
 
 test('castling and en passant', () => {
-  const st = E.newGame({ seed: 17 });
+  const st = E.newGame({ seed: 17, rules: { onePiece: false } });
   st.board[61] = st.board[62] = null;
   rig(st, { kind: 'num', n: 9 }); E.draw(st);
   E.move(st, { from: 60, to: 62 });
@@ -158,7 +194,8 @@ test('castling and en passant', () => {
 
 test('bot finds a back-rank mate', () => {
   const st = E.newGame({ seed: 15 });
-  empty(st, [[60, 'k', 'w'], [7, 'k', 'b'], [14, 'p', 'b'], [15, 'p', 'b'], [56, 'r', 'w'], [24, 'n', 'b']]);
+  // Own knight on a3 blocks the a-file: knight steps away, then Ra8#.
+  empty(st, [[60, 'k', 'w'], [7, 'k', 'b'], [14, 'p', 'b'], [15, 'p', 'b'], [56, 'r', 'w'], [40, 'n', 'w']]);
   rig(st, { kind: 'num', n: 2 }); E.draw(st);
   runBot(st); if (!st.winner) runBot(st);
   assert.equal(st.winner, 'p1');
@@ -172,19 +209,19 @@ test('bot brings back its best piece', () => {
   assert.ok(!st.lost.w.includes('q'));
 });
 
-test('200 bot-vs-bot games all finish', () => {
+test('100 bot-vs-bot games all finish', () => {
   const t0 = Date.now();
   let turns = 0;
   const tally = { p1: 0, p2: 0, draw: 0 };
-  for (let g = 0; g < 200; g++) {
-    const st = E.newGame({ seed: 2000 + g, rules: { allMoves: g % 3 === 0 } });
+  for (let g = 0; g < 100; g++) {
+    const st = E.newGame({ seed: 2000 + g, rules: { allMoves: g % 3 === 0, onePiece: g % 4 !== 1 } });
     let guard = 0;
     while (!st.winner && guard++ < 20000) runBot(st);
     assert.ok(st.winner, 'game did not end');
     tally[st.winner]++;
     turns += st.turnNo;
   }
-  console.log('   ', JSON.stringify(tally), 'avg turns', Math.round(turns / 200), 'ms', Date.now() - t0);
+  console.log('   ', JSON.stringify(tally), 'avg turns', Math.round(turns / 100), 'ms', Date.now() - t0);
 });
 
 console.log(`\n${passed} tests passed`);

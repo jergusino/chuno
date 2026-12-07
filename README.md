@@ -18,7 +18,7 @@ python3 -m http.server 5173   # then open http://localhost:5173
 npm start
 ```
 
-Tests (engine rules + 200 bot-vs-bot games):
+Tests (engine rules + 100 bot-vs-bot games):
 
 ```bash
 npm test
@@ -30,19 +30,30 @@ Normal chessboard and a shuffled UNO deck **without wild cards** (100 cards). Wh
 
 | Card | What happens |
 |---|---|
-| 1–9 | Make that many moves. Any pieces; the same piece more than once is fine. |
+| 1–9 | Make that many moves, each with a different piece. |
 | 0 | No moves. Turn over. |
 | Skip | Your opponent loses their turn. Draw again. |
 | Reverse | The board turns around: you swap armies with your opponent. |
-| +2 | Bring back up to 2 of your lost pieces onto empty squares in your first two rows. |
+| +2 | Bring back up to 2 of your lost pieces onto empty squares in your first two rows. Nothing lost? Make 2 moves instead. |
 
 1. Normal chess moves. You may never leave your own king in check.
 2. Giving check ends your turn right away.
-3. Checkmate wins. If your opponent stays in check (they drew a 0), you take the king and win.
-4. You can end your turn early, unless the "Must use every move" option is on.
-5. Castling and en passant work as normal. Pawns that reach the end become queens.
+3. Checkmate wins.
+4. In check and drew a 0 or +2? You still get 1 move to get out.
+5. Each piece moves once per turn (castling counts for king and rook). The "Wild" option turns this off.
+6. You can end your turn early, but not while in check, and not if "Must use every move" is on.
+7. Castling and en passant work as normal. Pawns that reach the end become queens.
 
-Rules 1–3 are our addition: without them a 4+ card lets you take the king on turn one.
+Rules 1–5 are our addition: without them a 4+ card lets you take the king on turn one.
+
+### Balance notes (bot-vs-bot, ~500 games per setup)
+
+| Setup | Median game | Over by turn 4 | Winner's extra moves drawn | p1 / p2 wins |
+|---|---|---|---|---|
+| Before (same piece many times, no rescue) | 6 turns | 34% | +44% | 51% / 49% |
+| Now (one move per piece, rescue, +2 fallback) | 16 turns | 5% | +15% | 50% / 50% |
+
+Before, a third of all wins came from the loser drawing a 0 or +2 while in check. That can no longer happen.
 
 ## Code
 

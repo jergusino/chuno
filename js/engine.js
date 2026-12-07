@@ -4,9 +4,9 @@
 //   number 0-9  -> make that many chess moves (0 = none)
 //   Skip        -> opponent loses their turn, you draw again
 //   Reverse     -> the board turns around: players swap armies
-//   Draw Two    -> bring back up to 2 of your lost pieces
-// Normal chess legality. Giving check ends your turn. Checkmate wins.
-// A king left in check (its owner drew a 0) can be captured.
+//   Draw Two    -> bring back up to 2 of your lost pieces (nothing lost: 2 moves)
+// Normal chess legality. Each piece moves once per turn. Giving check ends
+// your turn. Checkmate wins. A king in check always gets 1 move to escape.
 //
 // Colours ('w'/'b') are the armies on the board. Players are 'p1'/'p2';
 // st.players says who controls which army (Reverse swaps them).
@@ -17,6 +17,7 @@ export const KIND_NAME = { num: '', skip: 'Skip', reverse: 'Reverse', draw2: 'Dr
 
 export const DEFAULT_RULES = {
   allMoves: false, // true = you must use every move the card gives
+  onePiece: true, // each piece moves at most once per turn
 };
 
 const KNIGHT = [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]];
@@ -213,6 +214,13 @@ export function legalMoves(pos, color, onlyFrom = -1) {
   return out;
 }
 
+// Legal moves this turn: with the onePiece rule, pieces that already moved sit out.
+export function turnMoves(st, onlyFrom = -1) {
+  const list = legalMoves(st, st.turn, onlyFrom);
+  if (!st.rules.onePiece || !st.moved || !st.moved.length) return list;
+  return list.filter((m) => !st.moved.includes(m.from));
+}
+
 // Apply a move to {board, castle, ep}. Returns the captured piece or null.
 export function applyMove(pos, m) {
   const b = pos.board, p = b[m.from];
@@ -273,6 +281,7 @@ export function newGame(opts = {}) {
     card: null, movesLeft: 0, movesTotal: 0, reviveLeft: 0,
     winner: null, reason: '',
     lastMove: null, log: [], turnNo: 1, flips: 0,
+    moved: [], // squares of pieces that already moved this turn
   };
   st.deck = shuffle(st, buildDeck());
   return st;
@@ -292,8 +301,10 @@ function takeCard(st) {
   return st.deck.pop();
 }
 
+// You can't end your turn early while your king is in check (if you can get out).
 export const canEndTurn = (st) => !st.winner && (
-  st.phase === 'revive' || (st.phase === 'move' && (!st.rules.allMoves || !legalMoves(st, st.turn).length)));
+  st.phase === 'revive' || (st.phase === 'move' && (
+    !turnMoves(st).length || (!st.rules.allMoves && !inCheck(st, st.turn)))));
 
 // Draw the top card and apply it.
 export function draw(st) {
@@ -314,19 +325,30 @@ export function draw(st) {
     return st;
   }
 
+  // Rescue: a king in check always gets one move to get out, even on a 0 or +2.
+  if (inCheck(st, st.turn) && (card.kind === 'draw2' || card.n === 0)) {
+    log(st, 'in check · 1 move to escape');
+    return startMoves(st, 1);
+  }
+
   if (card.kind === 'draw2') {
     st.reviveLeft = Math.min(2, st.lost[st.turn].length);
     st.phase = 'revive';
     if (!revivable(st).length) {
-      log(st, 'nothing to bring back');
-      return endTurn(st);
+      log(st, 'nothing to bring back · 2 moves instead');
+      return startMoves(st, 2);
     }
     return st;
   }
 
-  st.movesLeft = st.movesTotal = card.n;
+  return startMoves(st, card.n);
+}
+
+function startMoves(st, n) {
+  st.movesLeft = st.movesTotal = n;
   st.phase = 'move';
-  if (card.n === 0) return endTurn(st);
+  st.moved = [];
+  if (n === 0) return endTurn(st);
   if (!legalMoves(st, st.turn).length) {
     if (inCheck(st, st.turn)) return finish(st, playerOf(st, other(st.turn)), 'checkmate');
     return finish(st, 'draw', 'stalemate');
@@ -366,17 +388,20 @@ export function move(st, mv) {
   if (st.winner || st.phase !== 'move') throw new Error('No moves left');
   const p = st.board[mv.from];
   if (!p || p.c !== st.turn) throw new Error('Not your piece');
+  st.moved ||= []; // games saved before this rule existed
+  if (st.rules.onePiece && st.moved.includes(mv.from)) throw new Error('That piece already moved this turn');
   const m = legalMoves(st, st.turn, mv.from).find((x) => x.to === mv.to);
   if (!m) throw new Error('Illegal move');
-  const me = st.turn;
   const cap = applyMove(st, m);
   if (cap) st.lost[cap.c].push(cap.t);
   st.lastMove = { from: m.from, to: m.to };
+  st.moved.push(m.to);
+  if (m.castle) st.moved.push(m.castle === 'k' ? m.from + 1 : m.from - 1); // rook moved too
   st.movesLeft--;
   log(st, moveText(m, p, cap));
   if (cap && cap.t === 'k') return finish(st, currentPlayer(st), 'captured the king');
   if (afterAction(st)) return st;
-  if (st.movesLeft <= 0 || !legalMoves(st, me).length) endTurn(st);
+  if (st.movesLeft <= 0 || !turnMoves(st).length) endTurn(st);
   return st;
 }
 
@@ -386,13 +411,14 @@ export function endTurn(st) {
   st.phase = 'draw';
   st.movesLeft = 0;
   st.reviveLeft = 0;
+  st.moved = [];
   st.turnNo++;
   return st;
 }
 
 // Stop before using all moves (if rules allow), or skip bringing pieces back.
 export function stop(st) {
-  if (!canEndTurn(st)) throw new Error('You must use all your moves');
+  if (!canEndTurn(st)) throw new Error(inCheck(st, st.turn) ? 'Get your king out of check first' : 'You must use all your moves');
   return endTurn(st);
 }
 

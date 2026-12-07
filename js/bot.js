@@ -55,7 +55,10 @@ export function evaluate(pos, me, left) {
   return s;
 }
 
-function scoreMove(pos, me, m, left, depth) {
+// `moved` = squares of pieces that already moved this turn (onePiece rule), or null.
+const free = (list, moved) => (moved ? list.filter((m) => !moved.includes(m.from)) : list);
+
+function scoreMove(pos, me, m, left, depth, moved) {
   const p = E.copyPos(pos);
   const cap = E.applyMove(p, m);
   if (cap && cap.t === 'k') return WIN * 2;
@@ -68,7 +71,8 @@ function scoreMove(pos, me, m, left, depth) {
   const rest = left - 1;
   if (rest > 0 && depth > 0) {
     let best = evaluate(p, me, 0); // option: stop here
-    for (const m2 of E.legalMoves(p, me)) best = Math.max(best, scoreMove(p, me, m2, rest, depth - 1));
+    const moved2 = moved ? moved.concat(m.to) : null;
+    for (const m2 of free(E.legalMoves(p, me), moved2)) best = Math.max(best, scoreMove(p, me, m2, rest, depth - 1, moved2));
     return best;
   }
   return evaluate(p, me, rest);
@@ -95,9 +99,10 @@ export function chooseAction(st) {
   if (st.phase === 'draw') return { type: 'draw' };
   if (st.phase === 'revive') return bestRevive(st);
   const me = st.turn, pos = E.copyPos(st);
+  const moved = st.rules.onePiece ? st.moved || [] : null;
   let best = null, bestScore = -Infinity;
-  for (const m of E.legalMoves(pos, me)) {
-    const sc = scoreMove(pos, me, m, st.movesLeft, 1) + Math.random() * 3;
+  for (const m of E.turnMoves(st)) {
+    const sc = scoreMove(pos, me, m, st.movesLeft, 1, moved) + Math.random() * 3;
     if (sc > bestScore) { bestScore = sc; best = m; }
   }
   if (E.canEndTurn(st) && evaluate(pos, me, 0) >= bestScore) return { type: 'stop' };

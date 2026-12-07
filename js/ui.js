@@ -34,7 +34,8 @@ function viewColor() {
 const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 
 function loadOpts() {
-  try { return { side: 'w', allMoves: false, flip: true, ...JSON.parse(localStorage.getItem(OPT_KEY)) }; } catch { return { side: 'w', allMoves: false, flip: true }; }
+  const def = { side: 'w', allMoves: false, wild: false, flip: true };
+  try { return { ...def, ...JSON.parse(localStorage.getItem(OPT_KEY)) }; } catch { return def; }
 }
 function saveOpts() { try { localStorage.setItem(OPT_KEY, JSON.stringify(opts)); } catch { /* ignore */ } }
 function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(G)); } catch { /* private mode */ } }
@@ -75,8 +76,8 @@ function renderBoard() {
   if (v === 'b') order.reverse();
   const live = myTurn();
   const moving = live && s.phase === 'move';
-  const movable = new Set(moving ? E.legalMoves(s, s.turn).map((m) => m.from) : []);
-  const tgts = new Map(moving && ui.from !== null ? E.legalMoves(s, s.turn, ui.from).map((m) => [m.to, m]) : []);
+  const movable = new Set(moving ? E.turnMoves(s).map((m) => m.from) : []);
+  const tgts = new Map(moving && ui.from !== null ? E.turnMoves(s, ui.from).map((m) => [m.to, m]) : []);
   const revSq = new Set(live && s.phase === 'revive' && ui.revT ? E.reviveSquares(s, s.turn, ui.revT) : []);
   const bottomRow = v === 'w' ? 7 : 0, leftFile = v === 'w' ? 0 : 7;
   $('board').innerHTML = order.map((sq) => {
@@ -182,10 +183,12 @@ function onDraw() {
   E.draw(st());
   ui.fresh = true;
   const s = st(), c = s.card;
-  if (c.kind === 'num' && c.n === 0) flash('Zero. No moves this turn.');
+  const rescue = s.phase === 'move' && (c.kind === 'draw2' || c.n === 0) && E.inCheck(s, s.turn);
+  if (rescue) flash('In check: you get 1 move to get out.');
+  else if (c.kind === 'num' && c.n === 0) flash('Zero. No moves this turn.');
   else if (c.kind === 'skip') flash('Skip! Draw again.');
   else if (c.kind === 'reverse') flash('Reverse! The board turns. You swap armies.');
-  else if (c.kind === 'draw2' && s.phase !== 'revive') flash('+2, but you have no lost pieces to bring back.');
+  else if (c.kind === 'draw2' && s.phase === 'move') flash('+2, nothing to bring back: make 2 moves.');
   after();
 }
 
@@ -201,7 +204,7 @@ function onSquare(sq) {
   if (s.phase !== 'move') return;
   if (ui.from !== null) {
     if (ui.from === sq) { ui.from = null; render(); return; }
-    const m = E.legalMoves(s, s.turn, ui.from).find((x) => x.to === sq);
+    const m = E.turnMoves(s, ui.from).find((x) => x.to === sq);
     if (m) {
       try { E.move(s, { from: m.from, to: m.to }); } catch (e) { flash(e.message); }
       after();
@@ -210,8 +213,8 @@ function onSquare(sq) {
   }
   const p = s.board[sq];
   if (p && p.c === s.turn) {
-    if (E.legalMoves(s, s.turn, sq).length) ui.from = sq;
-    else flash('That piece has no legal move.');
+    if (E.turnMoves(s, sq).length) ui.from = sq;
+    else flash(s.rules.onePiece && (s.moved || []).includes(sq) ? 'That piece already moved this turn.' : 'That piece has no legal move.');
   } else ui.from = null;
   render();
 }
@@ -256,7 +259,7 @@ function showOver() {
 // ---------- screens ----------
 function startGame(mode) {
   const side = opts.side === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : opts.side;
-  G = { st: E.newGame({ rules: { allMoves: opts.allMoves } }), mode, human: side === 'w' ? 'p1' : 'p2', flip: opts.flip };
+  G = { st: E.newGame({ rules: { allMoves: opts.allMoves, onePiece: !opts.wild } }), mode, human: side === 'w' ? 'p1' : 'p2', flip: opts.flip };
   ui = freshUi();
   lastView = null;
   $('over').hidden = true;
@@ -278,6 +281,7 @@ function showMenu() {
   $('btn-continue').hidden = !loadSave();
   document.querySelectorAll('[data-side]').forEach((x) => x.classList.toggle('on', x.dataset.side === opts.side));
   $('opt-all').checked = opts.allMoves;
+  $('opt-wild').checked = opts.wild;
   $('opt-flip').checked = opts.flip;
   const fan = [{ color: 'red', kind: 'num', n: 3 }, { color: 'yellow', kind: 'reverse' }, { color: 'green', kind: 'num', n: 7 }, { color: 'blue', kind: 'draw2' }, { color: 'red', kind: 'skip' }];
   document.querySelector('.menu-fan').innerHTML = fan.map((c, i) => cardHTML(c, '', `style="transform:translateX(-50%) rotate(${(i - 2) * 14}deg)"`)).join('');
@@ -292,6 +296,7 @@ document.querySelectorAll('[data-side]').forEach((b) => (b.onclick = () => {
   document.querySelectorAll('[data-side]').forEach((x) => x.classList.toggle('on', x === b));
 }));
 $('opt-all').onchange = (e) => { opts.allMoves = e.target.checked; saveOpts(); };
+$('opt-wild').onchange = (e) => { opts.wild = e.target.checked; saveOpts(); };
 $('opt-flip').onchange = (e) => { opts.flip = e.target.checked; saveOpts(); };
 const openRules = () => { $('rules').hidden = false; $('btn-rules-close').focus(); };
 $('btn-rules').onclick = openRules;
